@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô Phỏng Thí Nghiệm: Tạo Lớp Màng Aluminium Oxide (Anode Hóa Nhôm)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+        /* Tùy chỉnh thanh trượt cho đẹp mắt */
+        input[type="range"] {
+            accent-color: #2563eb;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Thanh tiêu đề -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-inner shrink-0">
+                    <!-- Biểu tượng ống nghiệm / điện phân SVG -->
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">
+                        Mô Phỏng Điện Phân: Anode Hóa Nhôm ($Al_2O_3$)
+                    </h1>
+                    <p class="text-xs text-slate-400">
+                        Tạo lớp màng Aluminium oxide bảo vệ đồ vật bằng nhôm trong dung dịch $H_2SO_4$ loãng
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="headerStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+                    <span id="headerStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                    <span id="headerStatusText">Đang tắt nguồn</span>
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1 flex flex-col gap-5">
+
+        <!-- Lưới chính: Bên trái là Mô phỏng (Vĩ mô + Vi mô), Bên phải là Điều khiển & Phương trình -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+            <!-- CỘT TRÁI (8/12): KHUNG MÔ PHỎNG CANVAS -->
+            <div class="lg:col-span-8 flex flex-col gap-5">
+                
+                <!-- Khung 1: Bể điện phân (Góc nhìn vĩ mô) -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                    <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+                            <h2 class="font-bold text-sm sm:text-base text-slate-800">Bể Điện Phân (Góc nhìn vĩ mô)</h2>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
+                            <span class="flex items-center gap-1">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Electron ($e^-$)
+                            </span>
+                            <span class="flex items-center gap-1">
+                                <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span> Lớp màng $Al_2O_3$
+                            </span>
+                            <span class="flex items-center gap-1">
+                                <span class="w-2.5 h-2.5 rounded-full border border-slate-400 bg-white inline-block"></span> Bọt khí ($H_2 / O_2$)
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Vùng chứa Canvas Vĩ Mô -->
+                    <div class="relative w-full h-[340px] sm:h-[400px] bg-gradient-to-b from-slate-50 to-slate-100">
+                        <canvas id="macroCanvas"></canvas>
+                        
+                        <!-- Thông báo trạng thái nổi ở góc dưới -->
+                        <div id="simAlertBanner" class="absolute bottom-3 left-3 right-3 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium shadow-sm backdrop-blur-md transition-all duration-300 bg-white/90 border border-slate-200 text-slate-700 flex items-center gap-2">
+                            <span id="simAlertIcon" class="text-base">💡</span>
+                            <span id="simAlertMsg">Chọn cách mắc cực và nhấn <strong>Bật nguồn điện</strong> để quan sát thí nghiệm.</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Khung 2: Kính hiển vi bề mặt Nhôm (Góc nhìn vi mô) -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                    <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+                            <h2 class="font-bold text-sm sm:text-base text-slate-800">Phóng Đại Bề Mặt Vật Dụng Nhôm (Góc nhìn vi mô)</h2>
+                        </div>
+                        <span id="microModeTag" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">
+                            Chế độ: Cực dương (+) - Oxi hoá
+                        </span>
+                    </div>
+                    <div class="relative w-full h-[210px] sm:h-[230px] bg-slate-900">
+                        <canvas id="microCanvas"></canvas>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- CỘT PHẢI (4/12): BẢNG ĐIỀU KHIỂN, THÔNG SỐ & PHẢN ỨNG -->
+            <div class="lg:col-span-4 flex flex-col gap-5">
+
+                <!-- Bảng điều khiển thí nghiệm -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col gap-4">
+                    <h2 class="font-bold text-base text-slate-800 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                        </svg>
+                        Bảng Điều Khiển Thí Nghiệm
+                    </h2>
+
+                    <!-- Nút Bật/Tắt và Làm mới -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button id="btnTogglePower" class="py-2.5 px-3 rounded-xl font-semibold text-sm text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.98] transition shadow-sm flex items-center justify-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v9"/>
+                            </svg>
+                            <span id="btnPowerLabel">Bật nguồn</span>
+                        </button>
+                        <button id="btnReset" class="py-2.5 px-3 rounded-xl font-semibold text-sm text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] transition border border-slate-200 flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                            Làm mới
+                        </button>
+                    </div>
+
+                    <!-- Chọn cực nối với vật dụng bằng nhôm -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                            Nối vật dụng nhôm (Al) với:
+                        </label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btnAlAnode" class="py-2 px-2.5 rounded-lg text-xs sm:text-sm font-semibold border-2 transition text-center bg-rose-50 border-rose-500 text-rose-700 shadow-xs">
+                                Cực Dương (+)
+                                <span class="block text-[11px] font-normal opacity-80">Anode</span>
+                            </button>
+                            <button id="btnAlCathode" class="py-2 px-2.5 rounded-lg text-xs sm:text-sm font-semibold border-2 transition text-center bg-white border-slate-200 text-slate-600 hover:bg-slate-100">
+                                Cực Âm (−)
+                                <span class="block text-[11px] font-normal opacity-80">Cathode</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Thanh trượt Hiệu điện thế -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label for="voltageSlider" class="text-xs font-semibold text-slate-600">Hiệu điện thế (DC)</label>
+                            <span id="voltageValue" class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">15 V</span>
+                        </div>
+                        <input id="voltageSlider" type="range" min="6" max="24" step="1" value="15" class="w-full cursor-pointer">
+                        <div class="flex justify-between text-[11px] text-slate-400 mt-0.5">
+                            <span>6V (Chậm)</span>
+                            <span>15V (Tiêu chuẩn)</span>
+                            <span>24V (Nhanh)</span>
+                        </div>
+                    </div>
+
+                    <!-- Chỉ số đo trực tiếp -->
+                    <div class="grid grid-cols-2 gap-2.5 pt-1">
+                        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+                            <div class="text-[11px] font-semibold text-slate-500">Độ dày màng $Al_2O_3$</div>
+                            <div class="text-lg font-extrabold text-sky-600 mt-0.5">
+                                <span id="oxideThicknessVal">0.0</span> <span class="text-xs font-semibold">µm</span>
+                            </div>
+                            <div class="w-full bg-slate-200 h-1.5 rounded-full mt-1.5 overflow-hidden">
+                                <div id="oxideProgressBar" class="bg-sky-500 h-full rounded-full transition-all duration-150" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+                            <div class="text-[11px] font-semibold text-slate-500">Cường độ dòng điện</div>
+                            <div class="text-lg font-extrabold text-amber-600 mt-0.5">
+                                <span id="currentVal">0.00</span> <span class="text-xs font-semibold">A</span>
+                            </div>
+                            <div class="text-[11px] text-slate-400 mt-1">
+                                Thời gian: <span id="timeVal" class="font-semibold text-slate-600">0s</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Phương trình phản ứng tại 2 điện cực -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col gap-3">
+                    <h2 class="font-bold text-base text-slate-800 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+                        </svg>
+                        Quá Trình Tại Các Điện Cực
+                    </h2>
+
+                    <!-- Thẻ quá trình tại Nhôm -->
+                    <div id="alReactionCard" class="p-3 rounded-xl border bg-rose-50/70 border-rose-200">
+                        <div class="flex items-center justify-between mb-1">
+                            <span id="alElectrodeTitle" class="text-xs font-bold text-rose-700">Tại Vật Dụng Nhôm (Cực dương +)</span>
+                            <span id="alProcessBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white">QUÁ TRÌNH OXI HOÁ</span>
+                        </div>
+                        <p id="alEquation" class="font-mono text-xs sm:text-[13px] font-semibold text-slate-800 mt-1">
+                            2Al + 3H₂O → Al₂O₃↓ + 6H⁺ + 6e⁻
+                        </p>
+                        <p id="alDesc" class="text-xs text-slate-600 mt-1 leading-relaxed">
+                            Nhôm bị oxi hóa nhường electron, kết hợp với nước tạo thành lớp màng <strong>Al₂O₃</strong> bám chặt, bảo vệ bề mặt khỏi ăn mòn.
+                        </p>
+                    </div>
+
+                    <!-- Thẻ quá trình tại Điện cực trơ -->
+                    <div id="inertReactionCard" class="p-3 rounded-xl border bg-blue-50/70 border-blue-200">
+                        <div class="flex items-center justify-between mb-1">
+                            <span id="inertElectrodeTitle" class="text-xs font-bold text-blue-700">Tại Điện Cực Than Chì (Cực âm −)</span>
+                            <span id="inertProcessBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white">QUÁ TRÌNH KHỬ</span>
+                        </div>
+                        <p id="inertEquation" class="font-mono text-xs sm:text-[13px] font-semibold text-slate-800 mt-1">
+                            2H⁺ + 2e⁻ → H₂↑
+                        </p>
+                        <p id="inertDesc" class="text-xs text-slate-600 mt-1 leading-relaxed">
+                            Ion H⁺ trong dung dịch acid nhận electron, bị khử tạo thành bọt khí <strong>Hydrogen (H₂)</strong> thoát ra.
+                        </p>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+
+        <!-- PHẦN TRẮC NGHIỆM KIỂM TRA LẠI CÂU HỎI TRONG ẢNH -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                <div class="flex-1">
+                    <span class="inline-block text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md mb-2">
+                        Kiểm tra kiến thức từ câu hỏi gốc
+                    </span>
+                    <p class="text-sm sm:text-base text-slate-800 font-medium leading-relaxed">
+                        Aluminium oxide trên bề mặt bảo vệ đồ vật bằng nhôm khỏi bị ăn mòn bởi các tác nhân oxi hoá. Người ta có thể tạo ra lớp oxide đó bằng phương pháp điện phân dung dịch acid với một điện cực làm bằng vật dụng nhôm cần tạo lớp màng oxide. 
+                        <strong>Vật dụng bằng nhôm được nối với điện cực nào của dòng điện một chiều? Tại bề mặt nhôm xảy ra quá trình nào?</strong>
+                    </p>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4" id="quizOptions">
+                        <button data-choice="A" class="quiz-btn text-left p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition flex items-center gap-3">
+                            <span class="w-7 h-7 rounded-lg bg-slate-100 font-bold text-blue-700 flex items-center justify-center shrink-0">A</span>
+                            <span class="text-sm font-medium text-slate-700">Cực dương, quá trình oxi hoá.</span>
+                        </button>
+                        <button data-choice="B" class="quiz-btn text-left p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition flex items-center gap-3">
+                            <span class="w-7 h-7 rounded-lg bg-slate-100 font-bold text-blue-700 flex items-center justify-center shrink-0">B</span>
+                            <span class="text-sm font-medium text-slate-700">Cực dương; quá trình khử.</span>
+                        </button>
+                        <button data-choice="C" class="quiz-btn text-left p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition flex items-center gap-3">
+                            <span class="w-7 h-7 rounded-lg bg-slate-100 font-bold text-blue-700 flex items-center justify-center shrink-0">C</span>
+                            <span class="text-sm font-medium text-slate-700">Cực âm; quá trình oxi hoá.</span>
+                        </button>
+                        <button data-choice="D" class="quiz-btn text-left p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition flex items-center gap-3">
+                            <span class="w-7 h-7 rounded-lg bg-slate-100 font-bold text-blue-700 flex items-center justify-center shrink-0">D</span>
+                            <span class="text-sm font-medium text-slate-700">Cực âm; quá trình khử.</span>
+                        </button>
+                    </div>
+
+                    <!-- Hộp giải thích đáp án (ẩn ban đầu) -->
+                    <div id="quizFeedback" class="hidden mt-4 p-4 rounded-xl text-sm leading-relaxed border"></div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- SCRIPT MÔ PHỎNG VÀ TƯƠNG TÁC -->
+    <script>
+        (function () {
+            "use strict";
+
+            // =========================================================================
+            // 1. TRẠNG THÁI MÔ PHỎNG (STATE)
+            // =========================================================================
+            const state = {
+                isRunning: false,
+                alIsAnode: true,          // true: Al nối cực dương (+), false: Al nối cực âm (-)
+                voltage: 15,              // Hiệu điện thế (6V - 24V)
+                oxideThickness: 0,        // Độ dày lớp Al2O3 (0 đến 25 µm)
+                maxOxide: 25,             // Giới hạn hiển thị tối đa 25 µm
+                elapsedTime: 0,           // Thời gian điện phân (giây)
+                current: 0,               // Cường độ dòng điện (A)
+                
+                // Các mảng hạt động cho hoạt ảnh
+                electrons: [],            // Các hạt electron chạy dọc theo dây dẫn
+                bubbles: [],              // Bọt khí H2 / O2 trong bể điện phân
+                ions: [],                 // Các ion H+ và SO4 2- trong dung dịch
+                
+                // Các mảng hạt động cho khung vi mô
+                microElectrons: [],       // Electron di chuyển ở bề mặt Al
+                microParticles: [],       // Phân tử H2O / H+ / H2 bay lên ở khung vi mô
+                oxideCells: 0             // Số lớp màng Al2O3 đã hình thành ở khung vi mô
+            };
+
+            // =========================================================================
+            // 2. THAM CHIẾU DOM
+            // =========================================================================
+            const macroCanvas = document.getElementById('macroCanvas');
+            const macroCtx = macroCanvas.getContext('2d');
+            const microCanvas = document.getElementById('microCanvas');
+            const microCtx = microCanvas.getContext('2d');
+
+            const btnTogglePower = document.getElementById('btnTogglePower');
+            const btnPowerLabel = document.getElementById('btnPowerLabel');
+            const btnReset = document.getElementById('btnReset');
+            const btnAlAnode = document.getElementById('btnAlAnode');
+            const btnAlCathode = document.getElementById('btnAlCathode');
+            const voltageSlider = document.getElementById('voltageSlider');
+            const voltageValue = document.getElementById('voltageValue');
+
+            const oxideThicknessVal = document.getElementById('oxideThicknessVal');
+            const oxideProgressBar = document.getElementById('oxideProgressBar');
+            const currentVal = document.getElementById('currentVal');
+            const timeVal = document.getElementById('timeVal');
+
+            const headerStatusBadge = document.getElementById('headerStatusBadge');
+            const headerStatusDot = document.getElementById('headerStatusDot');
+            const headerStatusText = document.getElementById('headerStatusText');
+            const simAlertBanner = document.getElementById('simAlertBanner');
+            const simAlertIcon = document.getElementById('simAlertIcon');
+            const simAlertMsg = document.getElementById('simAlertMsg');
+            const microModeTag = document.getElementById('microModeTag');
+
+            // Thẻ phương trình hóa học
+            const alReactionCard = document.getElementById('alReactionCard');
+            const alElectrodeTitle = document.getElementById('alElectrodeTitle');
+            const alProcessBadge = document.getElementById('alProcessBadge');
+            const alEquation = document.getElementById('alEquation');
+            const alDesc = document.getElementById('alDesc');
+
+            const inertReactionCard = document.getElementById('inertReactionCard');
+            const inertElectrodeTitle = document.getElementById('inertElectrodeTitle');
+            const inertProcessBadge = document.getElementById('inertProcessBadge');
+            const inertEquation = document.getElementById('inertEquation');
+            const inertDesc = document.getElementById('inertDesc');
+
+            // =========================================================================
+            // 3. KHỞI TẠO HẠT & RESIZE CANVAS
+            // =========================================================================
+            let macroW = 0, macroH = 0;
+            let microW = 0, microH = 0;
+
+            function resizeCanvases() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                const macroRect = macroCanvas.parentElement.getBoundingClientRect();
+                macroW = macroRect.width;
+                macroH = macroRect.height;
+                macroCanvas.width = macroW * dpr;
+                macroCanvas.height = macroH * dpr;
+                macroCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                const microRect = microCanvas.parentElement.getBoundingClientRect();
+                microW = microRect.width;
+                microH = microRect.height;
+                microCanvas.width = microW * dpr;
+                microCanvas.height = microH * dpr;
+                microCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                initIons();
+            }
+
+            // Tạo sẵn các ion H+ và SO4 2- trong dung dịch acid
+            function initIons() {
+                state.ions = [];
+                for (let i = 0; i < 24; i++) {
+                    const isCation = i % 3 !== 0; // Nhiều H+ hơn SO4 2- (tỷ lệ 2:1)
+                    state.ions.push({
+                        x: Math.random(), // Tọa độ tương đối 0..1 trong lòng dung dịch
+                        y: Math.random(),
+                        type: isCation ? 'H+' : 'SO4',
+                        vx: (Math.random() - 0.5) * 0.04,
+                        vy: (Math.random() - 0.5) * 0.04
+                    });
+                }
+            }
+
+            // Tạo sẵn các electron chạy trên 2 nhánh dây dẫn (t=0..1)
+            function initElectrons() {
+                state.electrons = [];
+                for (let i = 0; i < 14; i++) {
+                    state.electrons.push({
+                        t: i / 14,
+                        branch: i % 2 === 0 ? 'left' : 'right'
+                    });
+                }
+            }
+
+            // =========================================================================
+            // 4. CẬP NHẬT GIAO DIỆN NGƯỜI DÙNG (UI SYNC)
+            // =========================================================================
+            function updateUI() {
+                // Cập nhật nút nguồn
+                if (state.isRunning) {
+                    btnTogglePower.className = "py-2.5 px-3 rounded-xl font-semibold text-sm text-white bg-rose-600 hover:bg-rose-700 active:scale-[0.98] transition shadow-sm flex items-center justify-center gap-2";
+                    btnPowerLabel.textContent = "Tắt nguồn";
+                    headerStatusDot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+                    headerStatusText.textContent = "Đang điện phân (" + state.voltage + "V)";
+                    headerStatusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-700";
+                } else {
+                    btnTogglePower.className = "py-2.5 px-3 rounded-xl font-semibold text-sm text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.98] transition shadow-sm flex items-center justify-center gap-2";
+                    btnPowerLabel.textContent = "Bật nguồn";
+                    headerStatusDot.className = "w-2 h-2 rounded-full bg-slate-400";
+                    headerStatusText.textContent = "Đang tắt nguồn";
+                    headerStatusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700";
+                }
+
+                // Cập nhật nút chọn cực
+                if (state.alIsAnode) {
+                    btnAlAnode.className = "py-2 px-2.5 rounded-lg text-xs sm:text-sm font-semibold border-2 transition text-center bg-rose-50 border-rose-500 text-rose-700 shadow-xs";
+                    btnAlCathode.className = "py-2 px-2.5 rounded-lg text-xs sm:text-sm font-semibold border-2 transition text-center bg-white border-slate-200 text-slate-600 hover:bg-slate-100";
+
+                    microModeTag.textContent = "Chế độ: Nhôm ở Cực Dương (+) → Oxi hoá tạo Al₂O₃";
+                    microModeTag.className = "text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200";
+
+                    // Phương trình hóa học khi Al là Anode (+)
+                    alReactionCard.className = "p-3 rounded-xl border bg-rose-50/70 border-rose-200";
+                    alElectrodeTitle.textContent = "Tại Vật Dụng Nhôm (Cực dương +)";
+                    alElectrodeTitle.className = "text-xs font-bold text-rose-700";
+                    alProcessBadge.textContent = "QUÁ TRÌNH OXI HOÁ";
+                    alProcessBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white";
+                    alEquation.textContent = "2Al + 3H₂O → Al₂O₃↓ + 6H⁺ + 6e⁻";
+                    alDesc.innerHTML = "Nhôm bị oxi hóa nhường electron, tạo thành lớp màng <strong>Aluminium oxide (Al₂O₃)</strong> bền vững bám trên bề mặt.";
+
+                    inertReactionCard.className = "p-3 rounded-xl border bg-blue-50/70 border-blue-200";
+                    inertElectrodeTitle.textContent = "Tại Điện Cực Than Chì (Cực âm −)";
+                    inertElectrodeTitle.className = "text-xs font-bold text-blue-700";
+                    inertProcessBadge.textContent = "QUÁ TRÌNH KHỬ";
+                    inertProcessBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white";
+                    inertEquation.textContent = "2H⁺ + 2e⁻ → H₂↑";
+                    inertDesc.innerHTML = "Ion H⁺ trong dung dịch acid nhận electron, bị khử tạo thành bọt khí <strong>H₂</strong> thoát ra mạnh.";
+                } else {
+                    btnAlCathode.className = "py-2 px-2.5 rounded-lg text-xs sm:text-sm font-semibold border-2 transition text-center bg-blue-50 border-blue-500 text-blue-700 shadow-xs";
+                    btnAlAnode.className = "py-2 px-2.5 rounded-lg text-xs sm:text-sm font-semibold border-2 transition text-center bg-white border-slate-200 text-slate-600 hover:bg-slate-100";
+
+                    microModeTag.textContent = "Chế độ: Nhôm ở Cực Âm (−) → Chỉ thoát khí H₂, không tạo Al₂O₃";
+                    microModeTag.className = "text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200";
+
+                    // Phương trình hóa học khi Al bị mắc ngược vào Cathode (-)
+                    alReactionCard.className = "p-3 rounded-xl border bg-blue-50/70 border-blue-200";
+                    alElectrodeTitle.textContent = "Tại Vật Dụng Nhôm (Cực âm −)";
+                    alElectrodeTitle.className = "text-xs font-bold text-blue-700";
+                    alProcessBadge.textContent = "QUÁ TRÌNH KHỬ";
+                    alProcessBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white";
+                    alEquation.textContent = "2H⁺ + 2e⁻ → H₂↑";
+                    alDesc.innerHTML = "Nhôm nhận electron từ nguồn nên <strong>không bị oxi hóa</strong>. Trên bề mặt chỉ có bọt khí H₂ thoát ra, <strong>không tạo được lớp màng Al₂O₃!</strong>";
+
+                    inertReactionCard.className = "p-3 rounded-xl border bg-rose-50/70 border-rose-200";
+                    inertElectrodeTitle.textContent = "Tại Điện Cực Than Chì (Cực dương +)";
+                    inertElectrodeTitle.className = "text-xs font-bold text-rose-700";
+                    inertProcessBadge.textContent = "QUÁ TRÌNH OXI HOÁ";
+                    inertProcessBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white";
+                    inertEquation.textContent = "2H₂O → O₂↑ + 4H⁺ + 4e⁻";
+                    inertDesc.innerHTML = "Nước bị oxi hóa tại cực dương trơ tạo ra bọt khí <strong>Oxygen (O₂)</strong> thoát ra.";
+                }
+
+                // Cập nhật thông báo nổi trong bể điện phân
+                if (!state.isRunning) {
+                    simAlertBanner.className = "absolute bottom-3 left-3 right-3 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium shadow-sm backdrop-blur-md transition-all bg-white/90 border border-slate-200 text-slate-700 flex items-center gap-2";
+                    simAlertIcon.textContent = "💡";
+                    simAlertMsg.innerHTML = "Nhấn <strong>Bật nguồn</strong> để bắt đầu điện phân. Bạn có thể đảo cực để so sánh hiện tượng.";
+                } else if (state.alIsAnode) {
+                    simAlertBanner.className = "absolute bottom-3 left-3 right-3 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium shadow-sm backdrop-blur-md transition-all bg-emerald-50/95 border border-emerald-300 text-emerald-900 flex items-center gap-2";
+                    simAlertIcon.textContent = "✅";
+                    simAlertMsg.innerHTML = "<strong>Đúng cực!</strong> Nhôm ở cực dương (+) đang bị oxi hóa, tạo lớp màng bảo vệ <strong>Al₂O₃</strong> ngày càng dày.";
+                } else {
+                    simAlertBanner.className = "absolute bottom-3 left-3 right-3 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium shadow-sm backdrop-blur-md transition-all bg-amber-50/95 border border-amber-300 text-amber-900 flex items-center gap-2";
+                    simAlertIcon.textContent = "⚠️";
+                    simAlertMsg.innerHTML = "<strong>Sai cực!</strong> Nhôm đang ở cực âm (−) nên chỉ có khí H₂ thoát ra, <strong>không tạo được lớp màng Al₂O₃</strong>.";
+                }
+            }
+
+            // =========================================================================
+            // 5. CẬP NHẬT VẬT LÝ & HÓA HỌC (UPDATE LOOP)
+            // =========================================================================
+            function updateSimulation(dt) {
+                const powerFactor = state.voltage / 15; // Tỉ lệ tốc độ theo điện áp
+
+                if (state.isRunning) {
+                    state.elapsedTime += dt;
+                    // Cường độ dòng điện giảm nhẹ khi lớp màng Al2O3 cách điện dày lên
+                    const resistanceFactor = 1 + (state.oxideThickness / state.maxOxide) * 0.45;
+                    state.current = (state.voltage / 6.5) / resistanceFactor;
+
+                    // Nếu Al ở cực dương (+), lớp màng Al2O3 dày lên dần
+                    if (state.alIsAnode && state.oxideThickness < state.maxOxide) {
+                        state.oxideThickness = Math.min(state.maxOxide, state.oxideThickness + dt * 1.15 * powerFactor);
+                    }
+
+                    // Cập nhật dòng electron trên dây dẫn
+                    // Chiều dòng electron luôn đi từ: Anode (+) -> Nguồn điện -> Cathode (-)
+                    const eSpeed = 0.35 * powerFactor;
+                    for (const e of state.electrons) {
+                        e.t += dt * eSpeed;
+                        if (e.t > 1) e.t -= 1;
+                    }
+
+                    // Sinh bọt khí tại điện cực tương ứng
+                    // - Khi Al là Anode (+): Khí H2 sinh ra mạnh ở cực phải (Than chì -)
+                    // - Khi Al là Cathode (-): Khí H2 sinh ra mạnh ở cực trái (Nhôm -), khí O2 sinh ra vừa ở cực phải (Than chì +)
+                    if (Math.random() < dt * 18 * powerFactor) {
+                        if (state.alIsAnode) {
+                            // Bọt khí H2 ở điện cực phải (Cathode)
+                            state.bubbles.push({
+                                side: 'right',
+                                offsetX: (Math.random() - 0.5) * 26,
+                                yProgress: Math.random() * 0.85 + 0.1, // Vị trí tương đối dọc theo phần ngập nước
+                                r: Math.random() * 2.5 + 1.5,
+                                speed: 0.25 + Math.random() * 0.25,
+                                gas: 'H2'
+                            });
+                        } else {
+                            // Bọt khí H2 ở điện cực trái (Nhôm - Cathode)
+                            state.bubbles.push({
+                                side: 'left',
+                                offsetX: (Math.random() - 0.5) * 34,
+                                yProgress: Math.random() * 0.85 + 0.1,
+                                r: Math.random() * 2.5 + 1.5,
+                                speed: 0.25 + Math.random() * 0.25,
+                                gas: 'H2'
+                            });
+                            // Bọt khí O2 ở điện cực phải (Than chì - Anode) - ít hơn H2 một nửa (tỉ lệ mol 1:2)
+                            if (Math.random() < 0.5) {
+                                state.bubbles.push({
+                                    side: 'right',
+                                    offsetX: (Math.random() - 0.5) * 26,
+                                    yProgress: Math.random() * 0.85 + 0.1,
+                                    r: Math.random() * 2 + 1.3,
+                                    speed: 0.22 + Math.random() * 0.2,
+                                    gas: 'O2'
+                                });
+                            }
+                        }
+                    }
+
+                    // Sinh hạt hoạt ảnh cho khung Vi Mô
+                    if (Math.random() < dt * 8 * powerFactor) {
+                        if (state.alIsAnode) {
+                            // Electron rời bề mặt Al đi sang trái (lên dây dẫn)
+                            state.microElectrons.push({
+                                x: 0.34,
+                                y: 0.15 + Math.random() * 0.7,
+                                vx: -0.22 - Math.random() * 0.12
+                            });
+                            // Ion H+ sinh ra từ phản ứng 2Al + 3H2O -> Al2O3 + 6H+ + 6e- đi ra dung dịch
+                            state.microParticles.push({
+                                x: 0.38 + (state.oxideThickness / state.maxOxide) * 0.18,
+                                y: 0.15 + Math.random() * 0.7,
+                                vx: 0.12 + Math.random() * 0.1,
+                                vy: (Math.random() - 0.5) * 0.08,
+                                label: 'H⁺',
+                                color: '#f43f5e'
+                            });
+                        } else {
+                            // Electron từ dây dẫn đi vào bề mặt Al
+                            state.microElectrons.push({
+                                x: 0.05,
+                                y: 0.15 + Math.random() * 0.7,
+                                vx: 0.24 + Math.random() * 0.1
+                            });
+                            // Khí H2 hình thành và bay lên khỏi bề mặt Al
+                            state.microParticles.push({
+                                x: 0.38,
+                                y: 0.25 + Math.random() * 0.6,
+                                vx: 0.08 + Math.random() * 0.08,
+                                vy: -0.18 - Math.random() * 0.1,
+                                label: 'H₂↑',
+                                color: '#e2e8f0'
+                            });
+                        }
+                    }
+                } else {
+                    state.current = 0;
+                }
+
+                // Di chuyển bọt khí lên mặt thoáng
+                for (let i = state.bubbles.length - 1; i >= 0; i--) {
+                    const b = state.bubbles[i];
+                    b.yProgress -= dt * b.speed;
+                    b.offsetX += Math.sin(state.elapsedTime * 6 + i) * 0.15;
+                    if (b.yProgress <= 0) {
+                        state.bubbles.splice(i, 1);
+                    }
+                }
+
+                // Di chuyển các ion trong dung dịch (có hướng khi bật nguồn)
+                for (const ion of state.ions) {
+                    let driftX = 0;
+                    if (state.isRunning) {
+                        // H+ (dương) đi về cực âm; SO4 2- (âm) đi về cực dương
+                        const cathodeOnRight = state.alIsAnode;
+                        if (ion.type === 'H+') {
+                            driftX = cathodeOnRight ? 0.07 * powerFactor : -0.07 * powerFactor;
+                        } else {
+                            driftX = cathodeOnRight ? -0.05 * powerFactor : 0.05 * powerFactor;
+                        }
+                    }
+                    ion.x += (ion.vx + driftX) * dt;
+                    ion.y += ion.vy * dt;
+
+                    // Giữ ion tuần hoàn trong bể dung dịch
+                    if (ion.x < 0.05) ion.x = 0.95;
+                    if (ion.x > 0.95) ion.x = 0.05;
+                    if (ion.y < 0.08 || ion.y > 0.92) ion.vy *= -1;
+                }
+
+                // Cập nhật hạt ở khung Vi Mô
+                for (let i = state.microElectrons.length - 1; i >= 0; i--) {
+                    const me = state.microElectrons[i];
+                    me.x += me.vx * dt;
+                    if (me.x < 0.02 || me.x > 0.36) {
+                        state.microElectrons.splice(i, 1);
+                    }
+                }
+                for (let i = state.microParticles.length - 1; i >= 0; i--) {
+                    const mp = state.microParticles[i];
+                    mp.x += mp.vx * dt;
+                    mp.y += mp.vy * dt;
+                    if (mp.x > 0.96 || mp.y < 0.05 || mp.y > 0.95) {
+                        state.microParticles.splice(i, 1);
+                    }
+                }
+
+                // Cập nhật số liệu hiển thị DOM
+                oxideThicknessVal.textContent = state.oxideThickness.toFixed(1);
+                oxideProgressBar.style.width = ((state.oxideThickness / state.maxOxide) * 100).toFixed(1) + "%";
+                currentVal.textContent = state.current.toFixed(2);
+                timeVal.textContent = Math.floor(state.elapsedTime) + "s";
+            }
+
+            // =========================================================================
+            // 6. VẼ KHUNG VĨ MÔ (BỂ ĐIỆN PHÂN & NGUỒN ĐIỆN)
+            // =========================================================================
+            function drawMacro() {
+                const ctx = macroCtx;
+                const w = macroW;
+                const h = macroH;
+
+                ctx.clearRect(0, 0, w, h);
+
+                // Tọa độ hình học tương đối theo kích thước khung
+                const cx = w / 2;
+                const psuW = Math.min(180, w * 0.36);
+                const psuH = 54;
+                const psuX = cx - psuW / 2;
+                const psuY = 16;
+
+                const beakerW = Math.min(360, w * 0.72);
+                const beakerH = Math.min(195, h * 0.52);
+                const beakerX = cx - beakerW / 2;
+                const beakerY = psuY + psuH + 56;
+                const liquidTop = beakerY + 34;
+                const liquidBottom = beakerY + beakerH - 6;
+
+                const leftElecX = cx - beakerW * 0.27;
+                const rightElecX = cx + beakerW * 0.27;
+                const elecTop = beakerY - 14;
+                const elecBottom = liquidBottom - 20;
+
+                // --- 1. Vẽ Nguồn Điện Một Chiều (DC Power Supply) ---
+                ctx.save();
+                ctx.fillStyle = "#1e293b";
+                roundRect(ctx, psuX, psuY, psuW, psuH, 12);
+                ctx.fill();
+                ctx.strokeStyle = "#475569";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Màn hình nhỏ trên nguồn DC
+                ctx.fillStyle = state.isRunning ? "#064e3b" : "#0f172a";
+                roundRect(ctx, cx - 44, psuY + 10, 88, 22, 5);
+                ctx.fill();
+                ctx.fillStyle = state.isRunning ? "#34d399" : "#64748b";
+                ctx.font = "bold 12px Inter, monospace";
+                ctx.textAlign = "center";
+                ctx.fillText(state.isRunning ? `DC ${state.voltage}.0 V` : "DC OFF", cx, psuY + 25);
+
+                // Nhãn nguồn
+                ctx.fillStyle = "#cbd5e1";
+                ctx.font = "600 10px Inter, sans-serif";
+                ctx.fillText("NGUỒN ĐIỆN 1 CHIỀU", cx, psuY + 46);
+
+                // Cọc cực trái và cực phải trên nguồn điện
+                const leftTermX = psuX + 18;
+                const rightTermX = psuX + psuW - 18;
+                const termY = psuY + psuH / 2;
+
+                // Cực trái nối với Nhôm (Al)
+                drawTerminal(ctx, leftTermX, termY, state.alIsAnode ? "+" : "−", state.alIsAnode ? "#ef4444" : "#3b82f6");
+                // Cực phải nối với Than chì (C)
+                drawTerminal(ctx, rightTermX, termY, state.alIsAnode ? "−" : "+", state.alIsAnode ? "#3b82f6" : "#ef4444");
+                ctx.restore();
+
+                // --- 2. Vẽ Dây Dẫn Điện ---
+                const leftWirePath = [
+                    { x: leftTermX - 8, y: termY },
+                    { x: leftElecX, y: termY },
+                    { x: leftElecX, y: elecTop }
+                ];
+                const rightWirePath = [
+                    { x: rightTermX + 8, y: termY },
+                    { x: rightElecX, y: termY },
+                    { x: rightElecX, y: elecTop }
+                ];
+
+                drawWire(ctx, leftWirePath, state.alIsAnode ? "#ef4444" : "#3b82f6");
+                drawWire(ctx, rightWirePath, state.alIsAnode ? "#3b82f6" : "#ef4444");
+
+                // Vẽ dòng Electron di chuyển trên dây dẫn khi bật nguồn
+                if (state.isRunning) {
+                    for (const e of state.electrons) {
+                        // Nhánh trái (nối Al): Nếu Al là Anode (+), e- đi LÊN về nguồn (reverse path). Nếu Al là Cathode (-), e- đi XUỐNG từ nguồn.
+                        // Nhánh phải (nối Than chì): Ngược lại.
+                        let pt;
+                        if (e.branch === 'left') {
+                            const prog = state.alIsAnode ? (1 - e.t) : e.t;
+                            pt = getPointOnPolyline(leftWirePath, prog);
+                        } else {
+                            const prog = state.alIsAnode ? e.t : (1 - e.t);
+                            pt = getPointOnPolyline(rightWirePath, prog);
+                        }
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, 4.2, 0, Math.PI * 2);
+                        ctx.fillStyle = "#fbbf24";
+                        ctx.fill();
+                        ctx.strokeStyle = "#b45309";
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                    }
+                }
+
+                // --- 3. Vẽ Dung Dịch Acid (H2SO4 loãng) ---
+                ctx.save();
+                const liqGrad = ctx.createLinearGradient(0, liquidTop, 0, liquidBottom);
+                liqGrad.addColorStop(0, "rgba(186, 230, 253, 0.55)");
+                liqGrad.addColorStop(1, "rgba(125, 211, 252, 0.72)");
+                ctx.fillStyle = liqGrad;
+                roundRectBottom(ctx, beakerX + 4, liquidTop, beakerW - 8, liquidBottom - liquidTop, 14);
+                ctx.fill();
+
+                // Mặt thoáng dung dịch
+                ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(beakerX + 4, liquidTop);
+                ctx.lineTo(beakerX + beakerW - 4, liquidTop);
+                ctx.stroke();
+
+                // Nhãn dung dịch
+                ctx.fillStyle = "#0369a1";
+                ctx.font = "600 11px Inter, sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("Dung dịch H₂SO₄ loãng", cx, liquidBottom - 10);
+                ctx.restore();
+
+                // --- 4. Vẽ Các Ion (H+ và SO4 2-) trong dung dịch ---
+                for (const ion of state.ions) {
+                    const ix = beakerX + 14 + ion.x * (beakerW - 28);
+                    const iy = liquidTop + 12 + ion.y * (liquidBottom - liquidTop - 30);
+                    ctx.beginPath();
+                    ctx.arc(ix, iy, ion.type === 'H+' ? 5.5 : 7, 0, Math.PI * 2);
+                    ctx.fillStyle = ion.type === 'H+' ? "rgba(244, 63, 94, 0.2)" : "rgba(59, 130, 246, 0.18)";
+                    ctx.fill();
+                    ctx.fillStyle = ion.type === 'H+' ? "#e11d48" : "#1d4ed8";
+                    ctx.font = "bold 8px Inter, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText(ion.type === 'H+' ? "H⁺" : "SO₄²⁻", ix, iy);
+                }
+                ctx.textBaseline = "alphabetic";
+
+                // --- 5. Vẽ Điện Cực Trái: Vật Dụng Bằng Nhôm (Al) ---
+                const alW = 30;
+                const alH = elecBottom - elecTop;
+                const alX = leftElecX - alW / 2;
+
+                // Vẽ lớp màng Al2O3 bao quanh phần ngập trong dung dịch (nếu độ dày > 0)
+                if (state.oxideThickness > 0.1) {
+                    const layerPx = 2 + (state.oxideThickness / state.maxOxide) * 8;
+                    ctx.save();
+                    ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
+                    ctx.strokeStyle = "#0284c7";
+                    ctx.lineWidth = 1.5;
+                    roundRect(
+                        ctx,
+                        alX - layerPx,
+                        liquidTop,
+                        alW + layerPx * 2,
+                        elecBottom - liquidTop + layerPx,
+                        6
+                    );
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Thân vật dụng bằng nhôm (ánh kim bạc)
+                const alGrad = ctx.createLinearGradient(alX, 0, alX + alW, 0);
+                alGrad.addColorStop(0, "#94a3b8");
+                alGrad.addColorStop(0.4, "#e2e8f0");
+                alGrad.addColorStop(0.7, "#cbd5e1");
+                alGrad.addColorStop(1, "#64748b");
+                ctx.fillStyle = alGrad;
+                roundRect(ctx, alX, elecTop, alW, alH, 5);
+                ctx.fill();
+                ctx.strokeStyle = "#475569";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Lỗ tròn nhỏ phía trên để trông giống một vật dụng nhôm (thẻ/tấm nhôm)
+                ctx.beginPath();
+                ctx.arc(leftElecX, elecTop + 12, 3.5, 0, Math.PI * 2);
+                ctx.fillStyle = "#f8fafc";
+                ctx.fill();
+                ctx.stroke();
+
+                // Nhãn Al trên điện cực
+                ctx.fillStyle = "#1e293b";
+                ctx.font = "bold 12px Inter, sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("Al", leftElecX, elecTop + alH * 0.58);
+
+                // Nhãn chú thích phía trên điện cực Nhôm
+                ctx.fillStyle = state.alIsAnode ? "#be123c" : "#1d4ed8";
+                ctx.font = "bold 11px Inter, sans-serif";
+                ctx.fillText("Vật dụng Nhôm", leftElecX, elecTop - 22);
+                ctx.font = "600 10px Inter, sans-serif";
+                ctx.fillText(state.alIsAnode ? "Anode (+)" : "Cathode (−)", leftElecX, elecTop - 9);
+
+                // --- 6. Vẽ Điện Cực Phải: Điện Cực Trơ (Than chì - C) ---
+                const grW = 24;
+                const grX = rightElecX - grW / 2;
+                const grGrad = ctx.createLinearGradient(grX, 0, grX + grW, 0);
+                grGrad.addColorStop(0, "#1e293b");
+                grGrad.addColorStop(0.5, "#475569");
+                grGrad.addColorStop(1, "#0f172a");
+                ctx.fillStyle = grGrad;
+                roundRect(ctx, grX, elecTop, grW, alH, 4);
+                ctx.fill();
+
+                ctx.fillStyle = "#e2e8f0";
+                ctx.font = "bold 12px Inter, sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("C", rightElecX, elecTop + alH * 0.58);
+
+                // Nhãn chú thích phía trên điện cực Than chì
+                ctx.fillStyle = state.alIsAnode ? "#1d4ed8" : "#be123c";
+                ctx.font = "bold 11px Inter, sans-serif";
+                ctx.fillText("Điện cực trơ", rightElecX, elecTop - 22);
+                ctx.font = "600 10px Inter, sans-serif";
+                ctx.fillText(state.alIsAnode ? "Cathode (−)" : "Anode (+)", rightElecX, elecTop - 9);
+
+                // --- 7. Vẽ Bọt Khí (H2 / O2) ---
+                for (const b of state.bubbles) {
+                    const bx = (b.side === 'left' ? leftElecX : rightElecX) + b.offsetX;
+                    const by = liquidTop + b.yProgress * (elecBottom - liquidTop);
+                    ctx.beginPath();
+                    ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+                    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+                    ctx.fill();
+                    ctx.strokeStyle = b.gas === 'H2' ? "rgba(59, 130, 246, 0.7)" : "rgba(239, 68, 68, 0.7)";
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+
+                // --- 8. Vẽ Thành Cốc Thủy Tinh (Beaker) ---
+                ctx.save();
+                ctx.strokeStyle = "#64748b";
+                ctx.lineWidth = 3;
+                ctx.lineCap = "round";
+                ctx.beginPath();
+                ctx.moveTo(beakerX - 6, beakerY);
+                ctx.lineTo(beakerX, beakerY + 6);
+                ctx.lineTo(beakerX, beakerY + beakerH - 16);
+                ctx.quadraticCurveTo(beakerX, beakerY + beakerH, beakerX + 16, beakerY + beakerH);
+                ctx.lineTo(beakerX + beakerW - 16, beakerY + beakerH);
+                ctx.quadraticCurveTo(beakerX + beakerW, beakerY + beakerH, beakerX + beakerW, beakerY + beakerH - 16);
+                ctx.lineTo(beakerX + beakerW, beakerY + 6);
+                ctx.lineTo(beakerX + beakerW + 6, beakerY);
+                ctx.stroke();
+
+                // Vệt phản chiếu kính
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(beakerX + 12, beakerY + 25);
+                ctx.lineTo(beakerX + 12, beakerY + beakerH - 25);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // =========================================================================
+            // 7. VẼ KHUNG VI MÔ (PHÓNG ĐẠI BỀ MẶT NHÔM)
+            // =========================================================================
+            function drawMicro() {
+                const ctx = microCtx;
+                const w = microW;
+                const h = microH;
+
+                ctx.clearRect(0, 0, w, h);
+
+                const alEnd = w * 0.35; // Ranh giới khối kim loại Nhôm
+                const oxideRatio = state.oxideThickness / state.maxOxide;
+                const oxideW = oxideRatio * (w * 0.24); // Bề dày lớp màng Al2O3 phóng đại
+                const oxideEnd = alEnd + oxideW;
+
+                // 1. Nền dung dịch acid bên phải
+                const solGrad = ctx.createLinearGradient(alEnd, 0, w, 0);
+                solGrad.addColorStop(0, "#0c4a6e");
+                solGrad.addColorStop(1, "#082f49");
+                ctx.fillStyle = solGrad;
+                ctx.fillRect(alEnd, 0, w - alEnd, h);
+
+                // 2. Khối kim loại Nhôm (Al) bên trái
+                const metalGrad = ctx.createLinearGradient(0, 0, alEnd, 0);
+                metalGrad.addColorStop(0, "#475569");
+                metalGrad.addColorStop(1, "#94a3b8");
+                ctx.fillStyle = metalGrad;
+                ctx.fillRect(0, 0, alEnd, h);
+
+                // Vẽ mạng tinh thể nguyên tử Al bên trong khối nhôm
+                const spacing = 28;
+                for (let x = 18; x < alEnd - 10; x += spacing) {
+                    for (let y = 36; y < h - 18; y += spacing) {
+                        ctx.beginPath();
+                        ctx.arc(x, y, 9.5, 0, Math.PI * 2);
+                        ctx.fillStyle = "#cbd5e1";
+                        ctx.fill();
+                        ctx.strokeStyle = "#475569";
+                        ctx.lineWidth = 1.2;
+                        ctx.stroke();
+
+                        ctx.fillStyle = "#1e293b";
+                        ctx.font = "bold 9px Inter, sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+                        ctx.fillText("Al", x, y);
+                    }
+                }
+
+                // 3. Lớp màng Aluminium Oxide (Al2O3) ở giữa (nếu có)
+                if (oxideW > 1) {
+                    const oxGrad = ctx.createLinearGradient(alEnd, 0, oxideEnd, 0);
+                    oxGrad.addColorStop(0, "rgba(56, 189, 248, 0.85)");
+                    oxGrad.addColorStop(1, "rgba(186, 230, 253, 0.72)");
+                    ctx.fillStyle = oxGrad;
+                    ctx.fillRect(alEnd, 0, oxideW, h);
+
+                    // Vẽ cấu trúc lớp màng bảo vệ dạng ô tinh thể/xốp đặc trưng của Anodizing
+                    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+                    ctx.lineWidth = 1.2;
+                    for (let y = 26; y < h; y += 22) {
+                        ctx.beginPath();
+                        ctx.moveTo(alEnd, y);
+                        ctx.lineTo(oxideEnd, y);
+                        ctx.stroke();
+                    }
+                    // Đường viền ngoài của lớp màng
+                    ctx.strokeStyle = "#7dd3fc";
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(oxideEnd, 0);
+                    ctx.lineTo(oxideEnd, h);
+                    ctx.stroke();
+
+                    // Nhãn Al2O3 nếu lớp đủ rộng
+                    if (oxideW > 38) {
+                        ctx.save();
+                        ctx.fillStyle = "#0c4a6e";
+                        ctx.font = "bold 11px Inter, sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+                        ctx.fillText("Al₂O₃", alEnd + oxideW / 2, h / 2);
+                        ctx.restore();
+                    }
+                }
+
+                // 4. Vẽ các hạt Electron (e-) di chuyển trong khối Nhôm
+                for (const me of state.microElectrons) {
+                    const mx = me.x * w;
+                    const my = me.y * h;
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 6, 0, Math.PI * 2);
+                    ctx.fillStyle = "#fbbf24";
+                    ctx.fill();
+                    ctx.fillStyle = "#78350f";
+                    ctx.font = "bold 8px Inter, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText("e⁻", mx, my);
+                }
+
+                // 5. Vẽ các hạt sản phẩm trong dung dịch (H+ hoặc H2↑)
+                for (const mp of state.microParticles) {
+                    const px = mp.x * w;
+                    const py = mp.y * h;
+                    ctx.beginPath();
+                    ctx.arc(px, py, 10, 0, Math.PI * 2);
+                    ctx.fillStyle = mp.label === 'H⁺' ? "rgba(244, 63, 94, 0.25)" : "rgba(255, 255, 255, 0.2)";
+                    ctx.fill();
+                    ctx.strokeStyle = mp.color;
+                    ctx.lineWidth = 1.2;
+                    ctx.stroke();
+
+                    ctx.fillStyle = mp.color;
+                    ctx.font = "bold 9px Inter, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText(mp.label, px, py);
+                }
+
+                // 6. Các nhãn khu vực phía trên khung Vi Mô
+                ctx.textBaseline = "top";
+                ctx.font = "bold 11px Inter, sans-serif";
+
+                ctx.fillStyle = "#f8fafc";
+                ctx.textAlign = "left";
+                ctx.fillText("Kim loại Nhôm (Al)", 12, 10);
+
+                ctx.fillStyle = "#7dd3fc";
+                ctx.textAlign = "right";
+                ctx.fillText("Dung dịch Acid (H₂O, H⁺)", w - 12, 10);
+
+                // Chú thích chiều electron ở góc dưới bên trái
+                if (state.isRunning) {
+                    ctx.fillStyle = "#fde68a";
+                    ctx.font = "600 11px Inter, sans-serif";
+                    ctx.textAlign = "left";
+                    ctx.textBaseline = "bottom";
+                    const arrowText = state.alIsAnode
+                        ? "← e⁻ bị rút về cực dương (+) (Al bị oxi hoá)"
+                        : "→ e⁻ đi tới từ cực âm (−) (H⁺ nhận e⁻ tạo H₂)";
+                    ctx.fillText(arrowText, 12, h - 10);
+                }
+            }
+
+            // =========================================================================
+            // 8. CÁC HÀM HỖ TRỢ VẼ CANVAS
+            // =========================================================================
+            function roundRect(ctx, x, y, w, h, r) {
+                ctx.beginPath();
+                ctx.moveTo(x + r, y);
+                ctx.lineTo(x + w - r, y);
+                ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+                ctx.lineTo(x + w, y + h - r);
+                ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                ctx.lineTo(x + r, y + h);
+                ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+                ctx.lineTo(x, y + r);
+                ctx.quadraticCurveTo(x, y, x + r, y);
+                ctx.closePath();
+            }
+
+            function roundRectBottom(ctx, x, y, w, h, r) {
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x + w, y);
+                ctx.lineTo(x + w, y + h - r);
+                ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                ctx.lineTo(x + r, y + h);
+                ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+                ctx.closePath();
+            }
+
+            function drawTerminal(ctx, x, y, symbol, color) {
+                ctx.beginPath();
+                ctx.arc(x, y, 10, 0, Math.PI * 2);
+                ctx.fillStyle = color;
+                ctx.fill();
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 14px Inter, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(symbol, x, y + 0.5);
+                ctx.textBaseline = "alphabetic";
+            }
+
+            function drawWire(ctx, points, color) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(points[0].x, points[0].y);
+                for (let i = 1; i < points.length; i++) {
+                    ctx.lineTo(points[i].x, points[i].y);
+                }
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3.5;
+                ctx.lineJoin = "round";
+                ctx.lineCap = "round";
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function getPointOnPolyline(points, t) {
+                let totalLen = 0;
+                const segLens = [];
+                for (let i = 0; i < points.length - 1; i++) {
+                    const dx = points[i + 1].x - points[i].x;
+                    const dy = points[i + 1].y - points[i].y;
+                    const len = Math.hypot(dx, dy);
+                    segLens.push(len);
+                    totalLen += len;
+                }
+                let target = t * totalLen;
+                for (let i = 0; i < segLens.length; i++) {
+                    if (target <= segLens[i] || i === segLens.length - 1) {
+                        const frac = segLens[i] === 0 ? 0 : target / segLens[i];
+                        return {
+                            x: points[i].x + (points[i + 1].x - points[i].x) * frac,
+                            y: points[i].y + (points[i + 1].y - points[i].y) * frac
+                        };
+                    }
+                    target -= segLens[i];
+                }
+                return points[0];
+            }
+
+            // =========================================================================
+            // 9. XỬ LÝ SỰ KIỆN NGƯỜI DÙNG & TRẮC NGHIỆM
+            // =========================================================================
+            btnTogglePower.addEventListener('click', () => {
+                state.isRunning = !state.isRunning;
+                updateUI();
+            });
+
+            btnReset.addEventListener('click', () => {
+                state.isRunning = false;
+                state.oxideThickness = 0;
+                state.elapsedTime = 0;
+                state.current = 0;
+                state.bubbles = [];
+                state.microElectrons = [];
+                state.microParticles = [];
+                updateUI();
+            });
+
+            btnAlAnode.addEventListener('click', () => {
+                if (!state.alIsAnode) {
+                    state.alIsAnode = true;
+                    state.bubbles = [];
+                    state.microElectrons = [];
+                    state.microParticles = [];
+                    updateUI();
+                }
+            });
+
+            btnAlCathode.addEventListener('click', () => {
+                if (state.alIsAnode) {
+                    state.alIsAnode = false;
+                    state.bubbles = [];
+                    state.microElectrons = [];
+                    state.microParticles = [];
+                    updateUI();
+                }
+            });
+
+            voltageSlider.addEventListener('input', (e) => {
+                state.voltage = parseInt(e.target.value, 10);
+                voltageValue.textContent = state.voltage + " V";
+                updateUI();
+            });
+
+            // Xử lý phần trắc nghiệm câu hỏi gốc
+            const quizButtons = document.querySelectorAll('.quiz-btn');
+            const quizFeedback = document.getElementById('quizFeedback');
+
+            quizButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const choice = btn.getAttribute('data-choice');
+                    const isCorrect = choice === 'A';
+
+                    // Reset kiểu nút
+                    quizButtons.forEach(b => {
+                        b.className = "quiz-btn text-left p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition flex items-center gap-3";
+                    });
+
+                    if (isCorrect) {
+                        btn.className = "quiz-btn text-left p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50 transition flex items-center gap-3 shadow-xs";
+                        quizFeedback.className = "mt-4 p-4 rounded-xl text-sm leading-relaxed border bg-emerald-50 border-emerald-200 text-emerald-900";
+                        quizFeedback.innerHTML = `
+                            <strong>🎉 Chính xác! Đáp án đúng là A.</strong><br>
+                            Để tạo lớp màng Aluminium oxide ($Al_2O_3$), kim loại nhôm ($Al$) cần phải nhường electron để tăng số oxi hóa từ $0$ lên $+3$ (<strong>quá trình oxi hoá</strong>). Trong bình điện phân, quá trình oxi hóa luôn xảy ra tại <strong>Anode (Cực dương +)</strong>:
+                            <div class="font-mono font-semibold mt-1.5 text-emerald-800">2Al + 3H₂O → Al₂O₃ + 6H⁺ + 6e⁻</div>
+                        `;
+                    } else {
+                        btn.className = "quiz-btn text-left p-3 rounded-xl border-2 border-rose-500 bg-rose-50 transition flex items-center gap-3 shadow-xs";
+                        quizFeedback.className = "mt-4 p-4 rounded-xl text-sm leading-relaxed border bg-rose-50 border-rose-200 text-rose-900";
+                        let hint = "";
+                        if (choice === 'B') hint = "Tại cực dương (Anode) luôn xảy ra quá trình <strong>oxi hoá</strong>, không phải quá trình khử.";
+                        if (choice === 'C') hint = "Tại cực âm (Cathode) xảy ra quá trình khử, và nếu nối nhôm vào cực âm sẽ chỉ thoát khí H₂ chứ không tạo được Al₂O₃.";
+                        if (choice === 'D') hint = "Nếu nối nhôm với cực âm, bề mặt nhôm sẽ xảy ra quá trình khử ion H⁺ tạo khí H₂ chứ không tạo được lớp màng bảo vệ Al₂O₃. Hãy thử chọn chế độ <strong>Cực Âm (−)</strong> ở bảng điều khiển trên để quan sát nhé!";
+                        quizFeedback.innerHTML = `<strong>❌ Chưa chính xác!</strong> ${hint}`;
+                    }
+                    quizFeedback.classList.remove('hidden');
+                });
+            });
+
+            // =========================================================================
+            // 10. VÒNG LẶP HOẠT ẢNH CHÍNH (ANIMATION LOOP)
+            // =========================================================================
+            let lastTime = 0;
+
+            function animate(timestamp) {
+                if (!lastTime) lastTime = timestamp;
+                const dt = Math.min((timestamp - lastTime) / 1000, 0.05); // Giới hạn dt tránh nhảy bước khi đổi tab
+                lastTime = timestamp;
+
+                updateSimulation(dt);
+                drawMacro();
+                drawMicro();
+
+                requestAnimationFrame(animate);
+            }
+
+            window.addEventListener('resize', resizeCanvases);
+
+            window.onload = function () {
+                initElectrons();
+                resizeCanvases();
+                updateUI();
+                requestAnimationFrame(animate);
+            };
+        })();
+    </script>
+</body>
+</html>
